@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Short Link</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;line-height:1.4}
+    body{display:flex;min-height:100vh;align-items:center;justify-content:center;background:#f7fafc;margin:0}
+    .card{background:white;padding:28px;border-radius:12px;box-shadow:0 6px 20px rgba(8,15,25,0.06);max-width:720px;width:100%}
+    h1{margin:0 0 8px;font-size:20px}
+    p{margin:0 0 18px;color:#334155}
+    .dest{background:#f1f5f9;padding:12px;border-radius:8px;margin-bottom:18px;word-break:break-all}
+    .btn{display:inline-block;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600;border:1px solid #0ea5a4}
+    .btn-primary{background:#0ea5a4;color:white;border:none}
+    .btn-secondary{background:transparent;color:#0ea5a4}
+    .muted{color:#64748b;font-size:13px}
+    footer{margin-top:14px;font-size:13px;color:#94a3b8}
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <h1>Short link</h1>
+    <p id="message">Preparing...</p>
+    <div id="preview" style="display:none">
+      <div class="muted">Destination preview</div>
+      <div class="dest" id="dest"></div>
+      <a id="visitBtn" class="btn btn-primary" href="#" target="_blank" rel="noopener">Visit site</a>
+      <a id="backBtn" class="btn btn-secondary" href="/">Back</a>
+      <footer>Note: this page shows the real destination and requires a click — it is not meant to hide links or evade platform policies.</footer>
+    </div>
+    <div id="notfound" style="display:none">
+      <p class="muted">Short link not found. If you own this short domain, create a mapping in <code>routes.json</code> or update the repository.</p>
+    </div>
+  </div>
+
+  <script>
+    // ROUTES: map short paths to long URLs. Add entries here or load from routes.json.
+    // This file intentionally requires the user to click through to the destination (no automatic redirects)
+    const ROUTES = {
+      "abc": "https://example.com/some-article",
+      "help": "https://example.org/info",
+      "gh": "https://github.com/username/repo"
+    };
+
+    function sanitize(s){
+      try{ const a = new URL(s); return a.href }catch(e){
+        // if it's not a full URL, try adding https://
+        try{ const a = new URL('https://'+s); return a.href }catch(e){return null}
+      }
+    }
+
+    const path = (location.pathname || "/").replace(/^\//, '').replace(/\/$/, '');
+    const messageEl = document.getElementById('message');
+    const preview = document.getElementById('preview');
+    const notfound = document.getElementById('notfound');
+    const destEl = document.getElementById('dest');
+    const visitBtn = document.getElementById('visitBtn');
+
+    async function init(){
+      // Attempt to fetch a routes.json in the same repo if present (optional)
+      try{
+        const resp = await fetch('routes.json', {cache: 'no-store'});
+        if(resp.ok){
+          const j = await resp.json();
+          // Merge fetched routes with built-in ROUTES (fetched takes precedence)
+          Object.assign(ROUTES, j);
+        }
+      }catch(e){ /* ignore fetch errors */ }
+
+      if(!path){
+        messageEl.textContent = 'This is a static short-link page. Append the short code to the URL (e.g. /abc).';
+        return;
+      }
+
+      const target = ROUTES[path];
+      if(!target){
+        messageEl.style.display = 'none';
+        notfound.style.display = 'block';
+        return;
+      }
+
+      const clean = sanitize(target);
+      if(!clean){
+        messageEl.textContent = 'Invalid destination URL.';
+        return;
+      }
+
+      messageEl.style.display = 'none';
+      preview.style.display = 'block';
+      destEl.textContent = clean;
+      visitBtn.href = clean;
+
+      // Optional: show OpenGraph preview by creating a small iframe or fetching metadata on your server.
+    }
+
+    init();
+  </script>
+</body>
+</html>
